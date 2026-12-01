@@ -19,6 +19,7 @@ class HebrewDateView extends WatchUi.View {
     hidden var mToday = null;
     hidden var mStartTime = null;     // candle lighting (Time.Moment)
     hidden var mEndTime = null;       // havdalah / end of Yom Tov (Time.Moment)
+    hidden var mZmanim = null;        // daily halachic times (dict)
 
     // GPS and compass
     hidden var mCurrentLat = null;
@@ -47,7 +48,7 @@ class HebrewDateView extends WatchUi.View {
     }
 
     function togglePage() {
-        mPage = 1 - mPage;
+        mPage = (mPage + 1) % 3;
         WatchUi.requestUpdate();
     }
 
@@ -57,6 +58,7 @@ class HebrewDateView extends WatchUi.View {
         mToday = Today.compute(Demo.now(), loc);
         mStartTime = null;
         mEndTime = null;
+        mZmanim = null;
         if (loc == null) {
             return;
         }
@@ -88,6 +90,7 @@ class HebrewDateView extends WatchUi.View {
             mStartTime = SunTimes.candleLighting(mCurrentLat, mCurrentLon, startJdn);
             mEndTime = SunTimes.havdalah(mCurrentLat, mCurrentLon, endJdn);
         }
+        mZmanim = SunTimes.zmanim(mCurrentLat, mCurrentLon, civil);
     }
 
     function formatTime(moment) {
@@ -280,8 +283,10 @@ class HebrewDateView extends WatchUi.View {
         var b = bubble(dc);
         if (mPage == 0) {
             drawSummary(dc, b);
-        } else {
+        } else if (mPage == 1) {
             drawDetails(dc, b);
+        } else {
+            drawZmanim(dc, b);
         }
         drawCompass(dc, b[0], b[1], b[2]);
     }
@@ -372,6 +377,40 @@ class HebrewDateView extends WatchUi.View {
             return s.substring(5, s.length());
         }
         return s;
+    }
+
+    function drawZmanim(dc, b) {
+        var w = dc.getWidth();
+        var c = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
+        var top = b[1] + b[2] + 4;
+        var sideX = (b[0] - b[2]) / 2;
+        var font = Graphics.FONT_XTINY;
+        var lh = dc.getFontHeight(font);
+
+        dc.drawText(sideX, top * 0.30, font, "זמני", c);
+        dc.drawText(sideX, top * 0.70, font, "היום", c);
+
+        if (mZmanim == null) {
+            dc.drawText(w / 2, top + lh, font, "אין מיקום", c);
+            return;
+        }
+
+        var items = [
+            ["הנץ:", "netz"],
+            ["שמע:", "shema"],
+            ["חצות:", "chatzot"],
+            ["מנ.ג:", "minchaGedola"],
+            ["פלג:", "plagHamincha"],
+            ["צאת:", "nightfall"]
+        ];
+        var y = top + lh / 2;
+        for (var i = 0; i < items.size(); i++) {
+            drawTimeRow(dc, w / 2, y, font, items[i][0], formatTime(mZmanim[items[i][1]]));
+            y += lh;
+        }
+        if (mUsingCachedGps) {
+            dc.fillCircle(w / 2, y + 3, 2);
+        }
     }
 
     function drawCompass(dc, cx, cy, r) {
