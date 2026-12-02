@@ -20,6 +20,7 @@ class HebrewDateView extends WatchUi.View {
     hidden var mStartTime = null;     // candle lighting (Time.Moment)
     hidden var mEndTime = null;       // havdalah / end of Yom Tov (Time.Moment)
     hidden var mZmanim = null;        // daily halachic times (dict)
+    hidden var mZmanimScroll = 0;    // first visible row index on zmanim page
 
     // GPS and compass
     hidden var mCurrentLat = null;
@@ -49,6 +50,17 @@ class HebrewDateView extends WatchUi.View {
 
     function togglePage() {
         mPage = (mPage + 1) % 3;
+        mZmanimScroll = 0;
+        WatchUi.requestUpdate();
+    }
+
+    function isZmanimPage() {
+        return mPage == 2;
+    }
+
+    function scrollZmanim(delta) {
+        mZmanimScroll += delta;
+        if (mZmanimScroll < 0) { mZmanimScroll = 0; }
         WatchUi.requestUpdate();
     }
 
@@ -381,11 +393,13 @@ class HebrewDateView extends WatchUi.View {
 
     function drawZmanim(dc, b) {
         var w = dc.getWidth();
+        var h = dc.getHeight();
         var c = Graphics.TEXT_JUSTIFY_CENTER | Graphics.TEXT_JUSTIFY_VCENTER;
         var top = b[1] + b[2] + 4;
         var sideX = (b[0] - b[2]) / 2;
         var font = Graphics.FONT_XTINY;
         var lh = dc.getFontHeight(font);
+        var bottom = h - 12;
 
         dc.drawText(sideX, top * 0.30, font, "זמני", c);
         dc.drawText(sideX, top * 0.70, font, "היום", c);
@@ -401,15 +415,29 @@ class HebrewDateView extends WatchUi.View {
             ["חצות:", "chatzot"],
             ["מנ.ג:", "minchaGedola"],
             ["פלג:", "plagHamincha"],
-            ["צאת:", "nightfall"]
+            ["כוכבים:", "nightfall"]
         ];
+
+        var maxVisible = (bottom - top) / lh;
+        var maxScroll = items.size() - maxVisible;
+        if (maxScroll < 0) { maxScroll = 0; }
+        if (mZmanimScroll > maxScroll) { mZmanimScroll = maxScroll; }
+
         var y = top + lh / 2;
-        for (var i = 0; i < items.size(); i++) {
+        for (var i = mZmanimScroll; i < items.size() && y + lh / 2 < bottom; i++) {
             drawTimeRow(dc, w / 2, y, font, items[i][0], formatTime(mZmanim[items[i][1]]));
             y += lh;
         }
+
+        if (mZmanimScroll > 0) {
+            dc.drawText(w / 2, top - lh / 2, font, "^", c);
+        }
+        if (mZmanimScroll < maxScroll) {
+            dc.drawText(w / 2, bottom, font, "v", c);
+        }
+
         if (mUsingCachedGps) {
-            dc.fillCircle(w / 2, y + 3, 2);
+            dc.fillCircle(w - 8, bottom - 4, 2);
         }
     }
 
@@ -511,5 +539,21 @@ class HebrewDateDelegate extends WatchUi.BehaviorDelegate {
     function onSelect() {
         mView.togglePage();
         return true;
+    }
+
+    function onNextPage() {
+        if (mView.isZmanimPage()) {
+            mView.scrollZmanim(1);
+            return true;
+        }
+        return false;
+    }
+
+    function onPreviousPage() {
+        if (mView.isZmanimPage()) {
+            mView.scrollZmanim(-1);
+            return true;
+        }
+        return false;
     }
 }
